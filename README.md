@@ -1,5 +1,12 @@
 # vhlibmetacrc — PUSHK Metablock Hash Calculation Library
 
+[![Language](https://img.shields.io/badge/Language-C%2B%2B17-blue.svg)](https://isocpp.org/)
+[![Version](https://img.shields.io/badge/Version-0.0.3-green.svg)](https://github.com/vigatron/vhlibmetacrc)
+[![CMake](https://img.shields.io/badge/CMake-3.16%2B-064F8C.svg)](https://cmake.org/)
+[![License](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
+[![Author](https://img.shields.io/badge/Author-V01G04A81-lightgrey.svg)](https://github.com/vigatron)
+[![Date](https://img.shields.io/badge/Date-2026-orange.svg)](https://github.com/vigatron/vhlibmetacrc)
+
 **vhlibmetacrc** is a lightweight C++ library designed for fast and efficient hash (CRC-16) calculation and validation of data metablocks. It features compile-time lookup table generation, automated disk-based caching of precomputed hash tables, and O(1) metadata validation.
 
 ---
@@ -7,7 +14,7 @@
 ## Library Metadata
 
 * **Repository:** https://github.com/vigatron/vhlibmetacrc
-* **Revision:** `0.0.2`
+* **Revision:** `0.0.3`
 * **Main Headers:** `src/vhmetablock.hpp`, `src/vhmetablock_cache.hpp`, `src/vhmetablock_crc16.hpp`
 * **Author:** Viktor Glebov (`V01G04A81`)
 * **Copyright:** © 2026 Viktor Glebov
@@ -15,10 +22,16 @@
 
 ---
 
+## External Dependencies
+
+**No external libraries or dependencies are used.** The project is self-contained and relies only on the C++17 Standard Library (STL).
+
+---
+
 ## Key Features
 
 * **Compile-Time CRC-16 Table:** The `VHMetaBlockCRC16` class generates its 256-entry lookup table at compile-time using `constexpr`, ensuring zero initialization overhead and maximum runtime performance.
-* **Automated Hash Caching:** The `BlockMeta` class automatically generates and saves precomputed CRC-16 tables for various block lengths (from 64 down to 5 bytes) to disk (`.metacrc16` files), eliminating redundant calculations on subsequent runs.
+* **Automated Hash Caching:** The `BlockMetaLayersTable` class automatically generates and saves precomputed CRC-16 tables for various block lengths (from 64 down to 5 bytes) to disk (`.metacrc16` files), eliminating redundant calculations on subsequent runs.
 * **O(1) Validation:** The `BlockMetaCache` class provides ultra-fast validation checks using a fixed-size index array (`sidx`), allowing instant verification of whether a specific metablock segment has been processed.
 * **Configurable:** Cache behavior can be completely bypassed at compile-time using the `CFG_DISABLE_CRC_CACHE` macro.
 
@@ -29,8 +42,8 @@
 The library is divided into three main logical units:
 
 * **VHMetaBlockCRC16:** The foundational CRC-16 engine. Provides fast, table-based calculation for arbitrary byte arrays.
-* **BlockMeta:** Manages the lifecycle of metablock metadata. It calculates the source block CRC, determines the cache file path, and handles loading/generating the multi-length CRC table.
-* **BlockMetaCache:** A high-level caching facade. It wraps `BlockMeta` and provides `check()` and `mark()` methods to track the validation state of specific block segments (defined by length, offset, and level).
+* **BlockMetaLayersTable:** Manages the lifecycle of metablock metadata. It calculates the source block CRC, determines the cache file path, and handles loading/generating the multi-length CRC table.
+* **BlockMetaCache:** A high-level caching facade. It wraps `BlockMetaLayersTable` and provides `check()` and `mark()` methods to track the validation state of specific block segments (defined by length, offset, and level).
 
 ---
 
@@ -40,18 +53,21 @@ The library is divided into three main logical units:
 | Method | Description |
 |--------|-------------|
 | `generate_table()` | `constexpr` function that generates the 256-element CRC-16 lookup table at compile time. |
-| `calculate(const uint8_t* data, size_t len, uint16_t initial)` | Fast table-based CRC-16 calculation for a given data buffer. |
+| `calculate(const uint8_t* data, size_t len, uint16_t initial = 0xFFFF)` | Fast table-based CRC-16 calculation for a given data buffer. |
 
-### BlockMeta
+### BlockMetaLayersTable
 | Method | Description |
 |--------|-------------|
-| `Generate(uint16_t blksize, uint8_t *blkdat)` | Initializes metadata, calculates source CRC, and either loads or generates the cache file. |
+| `empty()` | Returns `true` if no metadata table has been prepared yet. |
+| `Prepare(const std::vector<uint8_t>& arr, const std::string& folder)` | Initializes metadata, calculates source CRC, and either loads or generates the cache file in `folder`. |
 | `crc(uint8_t ll, uint16_t pos, uint16_t blksize) const` | Retrieves the precomputed CRC-16 value for a specific level (`ll`), position, and block size. |
 
 ### BlockMetaCache
 | Method | Description |
 |--------|-------------|
-| `init(uint16_t blen, uint8_t *bsrc)` | Initializes the cache and generates/loads metadata for the source block. |
+| `empty()` | Returns `true` if the underlying metadata table is empty. |
+| `init(const std::vector<uint8_t>& arr, const std::string& folderfs)` | Initializes the cache and generates/loads metadata for the source block. |
+| `val(uint16_t srclen, uint16_t offs, uint8_t ll)` | Returns the precomputed CRC-16 value for the given segment. |
 | `check(uint16_t srclen, uint16_t offs, uint8_t ll) const` | Returns `true` if the specific segment CRC has been previously marked as valid. |
 | `mark(uint16_t srclen, uint16_t offs, uint8_t ll)` | Marks the specific segment CRC as valid in the internal `sidx` array. |
 | `cleanmarks()` | Resets all validation marks in the `sidx` array. |
@@ -68,20 +84,24 @@ The library is divided into three main logical units:
 #include <vector>
 
 int main() {
-    // Sample data block
-    std::vector<uint8_t> data = {0x01, 0x02, 0x03, 0x04, 0x05, 0x06, 0x07, 0x08};
-    uint16_t blksize = static_cast<uint16_t>(data.size());
+    // Sample data block (must be large enough for the chosen layer)
+    std::vector<uint8_t> data(128);
+    for (size_t i = 0; i < data.size(); ++i)
+        data[i] = static_cast<uint8_t>(i & 0xFF);
+
+    // Folder for the generated .metacrc16 cache file ("" = current dir)
+    std::string folder = "";
 
     // Initialize the cache
     BlockMetaCache cache;
-    if (!cache.init(blksize, data.data())) {
+    if (!cache.init(data, folder)) {
         std::cerr << "Failed to initialize BlockMetaCache" << std::endl;
         return 1;
     }
 
-    uint16_t srclen = 4;
+    uint16_t srclen = static_cast<uint16_t>(data.size());
     uint16_t offs = 0;
-    uint8_t ll = 1; // level/length descriptor
+    uint8_t ll = 64; // layer / block length descriptor (5..64)
 
     // Check if this specific metablock segment was already processed
     if (cache.check(srclen, offs, ll)) {

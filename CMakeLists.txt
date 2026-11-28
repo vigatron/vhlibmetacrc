@@ -1,10 +1,11 @@
 cmake_minimum_required(VERSION 3.16)
-project(vhlibmetacrc VERSION 0.0.2 LANGUAGES CXX)
+project(vhlibmetacrc VERSION 0.0.3 LANGUAGES CXX)
 
 set(CMAKE_CXX_STANDARD 17)
 
+
 configure_file(
-    "${CMAKE_CURRENT_SOURCE_DIR}/version.h.in"
+    "${CMAKE_CURRENT_SOURCE_DIR}/src/version.h.in"
     "${CMAKE_CURRENT_BINARY_DIR}/generated/version_vhmetacrc.h"
 )
 
@@ -18,3 +19,10 @@ target_include_directories(vhlib_metacrc PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}/src
     "${CMAKE_CURRENT_BINARY_DIR}/generated"
 )
+
+option(BUILD_TESTING "Build unit tests" ON)
+
+if(BUILD_TESTING)
+    enable_testing()
+    add_subdirectory(tests)
+endif()

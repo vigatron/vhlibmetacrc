@@ -1,14 +1,14 @@
 /* ======================================================================================
  * Library       : vhlibmetacrc
  * Description   : PUSHK metablock hash calculation library
- * Revision      : 0.0.2
+ * Revision      : 0.0.3
  * Source        : https://github.com/vigatron/vhlibmetacrc
  * Disclaimer    : Provided "AS IS", without warranty.
  * License       : MIT
  * File          : src/vhmetablock.hpp
- * Content size  : 1005
- * Date / Time   : 15-10-2026 16:39:28
- * MD5           : fcc684ce08b55ae793f1a2b746414db5
+ * Content size  : 1078
+ * Date / Time   : 28-11-2026 20:02:06
+ * MD5           : 9429caf6c0ad6c10fe89191a2ab818d1
  * Notes         : MD5 = file content without header/footer
  * Encoding      : UTF-8
  * Author        : Viktor Glebov / V01G04A81
@@ -22,29 +22,30 @@
 
 #include "vhmetablock_crc16.hpp"
 
-class BlockMeta {
+class BlockMetaLayersTable {
 
   public:
     //
-    BlockMeta();
+    BlockMetaLayersTable();
 
     //
-    ~BlockMeta();
+    ~BlockMetaLayersTable();
 
     //
     bool empty();
 
     //
-    bool Generate(uint16_t blksize, uint8_t *blkdat);
+    bool Prepare(const std::vector<uint8_t> & arr, const std::string & folder);
 
     //
     uint16_t crc(uint8_t ll, uint16_t pos, uint16_t blksize) const;
 
 private:
     //
-    uint16_t srcfile_size;
+    uint16_t src_size;
+
     //
-    uint16_t srcfile_crc;
+    uint16_t src_crcs;
 
     //
     std::vector<uint16_t> arrtbl;
@@ -56,34 +57,36 @@ private:
     std::string getfname();
 
     //
-    int calcfsize(uint16_t blksize);
+    int CalcFullTableSize(uint16_t blksize);
 
     //
     bool isfileexist(std::string filename);
 
     //
-    bool InternalLoad(std::string fname, uint16_t blksize, uint8_t *blkdat);
+    bool InternalLoad(std::string fname, const std::vector<uint8_t> &arr);
 
     //
-    bool GenerateFile(std::string fname, uint16_t blksize, uint8_t *blkdat);
+    bool GenerateFile(std::string fname, const std::vector<uint8_t> & arr);
 
     //
     bool SaveResults(std::string fname);
 
     //
-    void GenerateD(int d, uint16_t blksize, uint8_t *blkdat, uint16_t *pdst);
+    void GenerateDim(int d, const std::vector<uint8_t> & arr, uint16_t *pdst);
 
+    //
     static const char *_szhex;
 
+    //
     std::string strhex16(size_t v);
 
 };
 /* ========================[  END FILE CONTENT  ]========================
  * Library          : vhlibmetacrc
  * File             : src/vhmetablock.hpp
- * Revision         : 0.0.2
- * Content size     : 1005
- * Date / Time      : 15-10-2026 16:39:28
- * MD5              : fcc684ce08b55ae793f1a2b746414db5
+ * Revision         : 0.0.3
+ * Content size     : 1078
+ * Date / Time      : 28-11-2026 20:02:06
+ * MD5              : 9429caf6c0ad6c10fe89191a2ab818d1
  * Copyright        : © 2026 Viktor Glebov
  * ====================================================================== */

@@ -1,13 +1,13 @@
 /* ======================================================================================
  * Library       : vhlibmetacrc
  * Description   : PUSHK metablock hash calculation library
- * Revision      : 0.0.2
+ * Revision      : 0.0.3
  * Source        : https://github.com/vigatron/vhlibmetacrc
  * Disclaimer    : Provided "AS IS", without warranty.
  * License       : MIT
  * File          : src/vhmetablock_crc16.hpp
  * Content size  : 407
- * Date / Time   : 15-10-2026 16:39:28
+ * Date / Time   : 28-11-2026 20:02:06
  * MD5           : 99616a9e18be998463a7370f950d5553
  * Notes         : MD5 = file content without header/footer
  * Encoding      : UTF-8
@@ -35,9 +35,9 @@ public:
 /* ========================[  END FILE CONTENT  ]========================
  * Library          : vhlibmetacrc
  * File             : src/vhmetablock_crc16.hpp
- * Revision         : 0.0.2
+ * Revision         : 0.0.3
  * Content size     : 407
- * Date / Time      : 15-10-2026 16:39:28
+ * Date / Time      : 28-11-2026 20:02:06
  * MD5              : 99616a9e18be998463a7370f950d5553
  * Copyright        : © 2026 Viktor Glebov
  * ====================================================================== */

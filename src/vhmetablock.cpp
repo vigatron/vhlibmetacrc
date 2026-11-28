@@ -1,14 +1,14 @@
 /* ======================================================================================
  * Library       : vhlibmetacrc
  * Description   : PUSHK metablock hash calculation library
- * Revision      : 0.0.2
+ * Revision      : 0.0.3
  * Source        : https://github.com/vigatron/vhlibmetacrc
  * Disclaimer    : Provided "AS IS", without warranty.
  * License       : MIT
  * File          : src/vhmetablock.cpp
- * Content size  : 3028
- * Date / Time   : 15-10-2026 16:39:28
- * MD5           : af27fbb99588024cc30658a42010c5e2
+ * Content size  : 3491
+ * Date / Time   : 28-11-2026 20:02:06
+ * MD5           : cf9ccae19e6fb1cf0188c35e93e43250
  * Notes         : MD5 = file content without header/footer
  * Encoding      : UTF-8
  * Author        : Viktor Glebov / V01G04A81
@@ -20,91 +20,112 @@
 #include <iostream>
 #include <fstream>
 
-
 /**
- * 
+ *
  */
-BlockMeta::BlockMeta() : srcfile_size(0), srcfile_crc(0) {
-
+BlockMetaLayersTable::BlockMetaLayersTable() : src_size(0), src_crcs(0)
+{
 }
 
 /**
- * 
+ *
  */
-BlockMeta::~BlockMeta() {
-
+BlockMetaLayersTable::~BlockMetaLayersTable()
+{
 }
 
 /**
- * 
+ *
  */
-bool BlockMeta::empty() {
+bool BlockMetaLayersTable::empty()
+{
     return arrtbl.empty();
 }
 
 /**
- * 
+ *
  */
-bool BlockMeta::Generate(uint16_t blksize, uint8_t *blkdat) {
+bool BlockMetaLayersTable::Prepare(const std::vector<uint8_t> &arr, const std::string & folder)
+{
 
-    if (!blksize)
+    if (arr.empty())
         return false;
-    
+
     arrtbl.clear();
 
-    srcfile_size = blksize;
-    srcfile_crc = VHMetaBlockCRC16::calculate(blkdat, blksize);
-    std::string fname = getfname();
+    // Source props
+    src_size = arr.size();
+    src_crcs = VHMetaBlockCRC16::calculate(arr.data(), arr.size());
+
+    //
+    std::string fname;
+    
+    if(folder.size()) {
+        fname += folder + "/";
+    }
+    
+    fname += getfname();
+
+    // First start ? Generate
     if (!isfileexist(fname))
-        return GenerateFile(fname, blksize, blkdat);
-    return InternalLoad(fname, blksize, blkdat);
+        return GenerateFile(fname, arr);
+
+    // Load MetaBlock
+    return InternalLoad(fname, arr);
 }
 
 /**
- * 
+ *
  */
-uint16_t BlockMeta::crc(uint8_t ll, uint16_t pos, uint16_t blksize) const {
+uint16_t BlockMetaLayersTable::crc(uint8_t ll, uint16_t pos, uint16_t blksize) const
+{
     int offs = ll * blksize + pos;
     return arrtbl[offs];
 }
 
 /**
- * 
+ *
  */
-std::string BlockMeta::getfname() {
-    return "metablock_"
-        + strhex16(srcfile_size)
-        + "_"
-        + strhex16(srcfile_crc)
-        + ".metacrc16";
+std::string BlockMetaLayersTable::getfname()
+{
+    return "metablock_" + strhex16(src_size) + "_" + strhex16(src_crcs) + ".metacrc16";
 }
 
 /**
- * 
+ *
  */
-int BlockMeta::calcfsize(uint16_t blksize) {
+int BlockMetaLayersTable::CalcFullTableSize(uint16_t blksize)
+{
     return (64 + 1) * blksize * sizeof(uint16_t);
 }
 
 /**
- * 
+ *
  */
-bool BlockMeta::isfileexist(std::string filename) {
-    if (std::filesystem::exists(filename))
-        if (std::filesystem::is_regular_file(filename))
-            return true;
-    return false;
+bool BlockMetaLayersTable::isfileexist(std::string filename)
+{
+    if (!std::filesystem::exists(filename))
+        return false;
+
+    if (!std::filesystem::is_regular_file(filename))
+        return false;
+
+    return true;
 }
 
 /**
- * 
+ *
  */
-bool BlockMeta::InternalLoad(std::string fname, uint16_t blksize, uint8_t *blkdat) {
+bool BlockMetaLayersTable::InternalLoad(std::string fname, const std::vector<uint8_t> &arr)
+{
+    tbl_crc_size = CalcFullTableSize(arr.size());
 
-    tbl_crc_size = calcfsize(blksize);
+    // Check File Size
     if (std::filesystem::file_size(fname) != tbl_crc_size)
         return false;
-    
+
+    // TODO: Check CRC
+
     arrtbl.resize(tbl_crc_size);
 
     std::ifstream inFile(fname, std::ios::in | std::ios::binary);
@@ -115,65 +136,80 @@ bool BlockMeta::InternalLoad(std::string fname, uint16_t blksize, uint8_t *blkda
 }
 
 /**
- * 
+ *
  */
-bool BlockMeta::GenerateFile(std::string fname, uint16_t blksize, uint8_t *blkdat) {
+bool BlockMetaLayersTable::GenerateFile(std::string fname, const std::vector<uint8_t> &arr)
+{
 
-    tbl_crc_size = calcfsize(blksize);
+    tbl_crc_size = CalcFullTableSize(arr.size());
     arrtbl.resize(tbl_crc_size);
     arrtbl.assign(tbl_crc_size, 0);
 
+    // Generate layers
     for (int d = 64; d > 4; d--)
-        GenerateD(d, blksize, blkdat, arrtbl.data() + d * blksize);
-    SaveResults(fname);
-    return true;
+    {
+        size_t offs = d * arr.size();
+        GenerateDim(d, arr, arrtbl.data() + offs);
+    }
+
+    return SaveResults(fname);
 }
 
 /**
- * 
+ *
  */
-bool BlockMeta::SaveResults(std::string fname) {
+bool BlockMetaLayersTable::SaveResults(std::string fname)
+{
     std::ofstream outFile(fname, std::ios::out | std::ios::binary);
     if (!outFile.is_open())
         return false;
+
     outFile.write(reinterpret_cast<const char *>(arrtbl.data()), tbl_crc_size);
     outFile.close();
+
     std::cout << "File : " + fname + " created" << std::endl;
+
     return true;
 }
 
 /**
- * 
+ *
  */
-void BlockMeta::GenerateD(int d, uint16_t blksize, uint8_t *blkdat, uint16_t *pdst) {
-    for (int i = 0; i <= (srcfile_size - d); i++) {
-        pdst[i] = VHMetaBlockCRC16::calculate(blkdat + i, d);
+void BlockMetaLayersTable::GenerateDim(
+    int d,
+    const std::vector<uint8_t> &arr,
+    uint16_t *pdst)
+{
+    for (int i = 0; i <= (src_size - d); i++)
+    {
+        pdst[i] = VHMetaBlockCRC16::calculate(arr.data() + i, d);
     }
 }
 
 /**
- * 
+ *
  */
-std::string BlockMeta::strhex16(size_t v) {
-  char result[6] = {
-    _szhex[(v >> 16) & 0xF],
-    _szhex[(v >> 12) & 0xF],
-    _szhex[(v >> 8) & 0xF],
-    _szhex[(v >> 4) & 0xF],
-    _szhex[(v >> 0) & 0xF],
-    0};
+std::string BlockMetaLayersTable::strhex16(size_t v)
+{
+    char result[6] = {
+        _szhex[(v >> 16) & 0xF],
+        _szhex[(v >> 12) & 0xF],
+        _szhex[(v >> 8) & 0xF],
+        _szhex[(v >> 4) & 0xF],
+        _szhex[(v >> 0) & 0xF],
+        0};
 
-  return std::string(result);
+    return std::string(result);
 }
 
-const char * BlockMeta::_szhex = "0123456789ABCDEF";
+const char *BlockMetaLayersTable::_szhex = "0123456789ABCDEF";
 
 /* ========================[  END FILE CONTENT  ]========================
  * Library          : vhlibmetacrc
  * File             : src/vhmetablock.cpp
- * Revision         : 0.0.2
- * Content size     : 3028
- * Date / Time      : 15-10-2026 16:39:28
- * MD5              : af27fbb99588024cc30658a42010c5e2
+ * Revision         : 0.0.3
+ * Content size     : 3491
+ * Date / Time      : 28-11-2026 20:02:06
+ * MD5              : cf9ccae19e6fb1cf0188c35e93e43250
  * Copyright        : © 2026 Viktor Glebov
  * ====================================================================== */
